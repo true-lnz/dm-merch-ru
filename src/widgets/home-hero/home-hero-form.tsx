@@ -10,6 +10,7 @@ import {
   PHONE_PATTERN,
 } from "@/shared/lib/phone-mask";
 import { getRequestAttribution } from "@/shared/lib/request-mail/attribution";
+import { trackLeadSuccessGoal } from "@/shared/lib/yandex-metrika";
 import { useWishlist } from "@/shared/lib/wishlist";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -159,6 +160,7 @@ export function HomeHeroForm() {
       setPhoneDigits("");
       form.reset();
       window.open(result.redirectTo, "_blank", "noopener,noreferrer");
+      trackLeadSuccessGoal();
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Не удалось отправить заявку. Попробуйте еще раз.");
     } finally {

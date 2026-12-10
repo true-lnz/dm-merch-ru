@@ -12,6 +12,7 @@ import {
 import type { RequestPayload, RequestSource, WishlistRequestItem } from "@/shared/lib/request-mail/types";
 import { useWishlist } from "@/shared/lib/wishlist";
 import { getRequestAttribution } from "@/shared/lib/request-mail/attribution";
+import { trackLeadSuccessGoal } from "@/shared/lib/yandex-metrika";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
@@ -264,6 +265,7 @@ export function RequestForm({
       resetFormState(form);
       onSuccess?.();
       window.open(redirectTo, "_blank", "noopener,noreferrer");
+      trackLeadSuccessGoal();
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Не удалось отправить заявку. Попробуйте еще раз.");
     } finally {
