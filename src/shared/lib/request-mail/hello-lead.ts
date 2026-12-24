@@ -26,6 +26,6 @@ export function parseHelloLead(body: Record<string, unknown>): GeneralRequestPay
     type: "general", source: "tilda-lead", pagePath: "/hello-lead", pageTitle: "hello.dm-merch.ru",
     name, phone: "+" + phone, email: email || undefined, company: leadText(body.company, 300) || undefined,
     context: lines.join("\n"), message: ["", ...[["Подборка", body.collection], ["Тираж", body.qty]].filter(([, value]) => leadText(value)).map(([label, value]) => `${label}: ${leadText(value)}`), "", `Тел.: ${formattedPhone}`, ...details, "", ...(leadText(body.page) ? [`Страница: ${leadText(body.page)}`] : [])].join("\n"),
-    attribution: { utmSource: leadText(body.utm_source, 300), utmMedium: leadText(body.utm_medium, 300), utmCampaign: leadText(body.utm_campaign, 300), utmContent: leadText(body.utm_content, 300), utmTerm: leadText(body.utm_term, 300), landingPage: leadText(body.page, 2000), referrer: leadText(body.referrer, 2000) },
+    attribution: { utmSource: leadText(body.utm_source, 300) || "instagram", utmMedium: leadText(body.utm_medium, 300) || "social", utmCampaign: leadText(body.utm_campaign, 300), utmContent: leadText(body.utm_content, 300), utmTerm: leadText(body.utm_term, 300), landingPage: leadText(body.page, 2000), referrer: leadText(body.referrer, 2000) },
   };
 }

@@ -116,6 +116,10 @@ function buildAttachedWishlistLines(payload: GeneralRequestPayload) {
 }
 
 function buildGeneralComments(payload: GeneralRequestPayload) {
+  if (payload.source === "tilda-lead" && payload.pagePath === "/hello-lead") {
+    return [payload.context ? `Выбранные товары:\n${payload.context}` : "", payload.message?.trim() || ""]
+      .filter(Boolean).join("\n\n");
+  }
   if (payload.source === "tilda-lead") {
     const tildaLines = [
       payload.context ? `Выбранные товары:\n${payload.context}` : "",
