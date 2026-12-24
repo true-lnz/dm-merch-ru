@@ -43,3 +43,6 @@ public/_temp/merged-catalog.json
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Persistent form protection state (separate from Payload CMS)
+/var/

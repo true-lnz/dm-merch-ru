@@ -8,6 +8,7 @@ import type {
   WishlistRequestItem,
 } from "@/shared/lib/request-mail/types";
 import { NextResponse } from "next/server";
+import { protectRequest, readLeadBody, requestClientIp } from "@/shared/lib/request-mail/request-protection";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,6 @@ function parsePositiveIntegerEnv(value: string | undefined, fallback: number) {
 const HONEYPOT_FIELD_NAME = "website";
 const RATE_LIMIT_WINDOW_MS = parsePositiveIntegerEnv(process.env.REQUEST_RATE_LIMIT_WINDOW_MS, 10 * 60 * 1000);
 const RATE_LIMIT_MAX_REQUESTS = parsePositiveIntegerEnv(process.env.REQUEST_RATE_LIMIT_MAX, 5);
-const RATE_LIMIT_SWEEP_INTERVAL_MS = 60 * 1000;
 const REQUEST_SOURCES = new Set<RequestPayload["source"]>([
   "request-cta",
   "home-lead-cta",
@@ -42,13 +42,6 @@ const REQUEST_SOURCES = new Set<RequestPayload["source"]>([
   "wishlist-dialog",
 ]);
 
-type RateLimitBucket = {
-  count: number;
-  resetAt: number;
-};
-
-const requestBuckets = new Map<string, RateLimitBucket>();
-let lastRateLimitSweepAt = 0;
 
 function sanitizeString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -209,61 +202,7 @@ function isHoneypotFilled(body: Record<string, unknown>) {
 }
 
 function getClientIp(request: Request) {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-
-  if (forwardedFor) {
-    const [firstIp] = forwardedFor.split(",");
-    const ip = firstIp?.trim();
-
-    if (ip) {
-      return ip;
-    }
-  }
-
-  return request.headers.get("cf-connecting-ip")?.trim() || request.headers.get("x-real-ip")?.trim() || "unknown";
-}
-
-function sweepExpiredRateLimitBuckets(now: number) {
-  if (now - lastRateLimitSweepAt < RATE_LIMIT_SWEEP_INTERVAL_MS) {
-    return;
-  }
-
-  lastRateLimitSweepAt = now;
-
-  for (const [key, bucket] of requestBuckets.entries()) {
-    if (bucket.resetAt <= now) {
-      requestBuckets.delete(key);
-    }
-  }
-}
-
-function checkRequestRateLimit(request: Request) {
-  const now = Date.now();
-  const clientIp = getClientIp(request);
-  const key = `requests:${clientIp}`;
-
-  sweepExpiredRateLimitBuckets(now);
-
-  const existingBucket = requestBuckets.get(key);
-
-  if (!existingBucket || existingBucket.resetAt <= now) {
-    requestBuckets.set(key, {
-      count: 1,
-      resetAt: now + RATE_LIMIT_WINDOW_MS,
-    });
-    return { allowed: true, retryAfterSeconds: 0 };
-  }
-
-  existingBucket.count += 1;
-
-  if (existingBucket.count > RATE_LIMIT_MAX_REQUESTS) {
-    return {
-      allowed: false,
-      retryAfterSeconds: Math.max(1, Math.ceil((existingBucket.resetAt - now) / 1000)),
-    };
-  }
-
-  return { allowed: true, retryAfterSeconds: 0 };
+  return requestClientIp(request);
 }
 
 function validateBasePayload(body: Record<string, unknown>) {
@@ -363,7 +302,9 @@ function parseRequestPayload(body: Record<string, unknown>): RequestPayload {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const origin = request.headers.get("origin");
+    if (origin && origin !== new URL(request.url).origin && origin !== process.env.NEXT_PUBLIC_SERVER_URL?.replace(/\/$/, "")) return buildError("Недопустимый источник запроса.", 403);
+    const body = await readLeadBody(request);
 
     if (isHoneypotFilled(body)) {
       const responseBody: RequestSuccessResponse = {
@@ -380,7 +321,7 @@ export async function POST(request: Request) {
       return NextResponse.json(responseBody);
     }
 
-    const rateLimit = checkRequestRateLimit(request);
+    const rateLimit = protectRequest(request, "requests", undefined, undefined, RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_WINDOW_MS);
 
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -430,6 +371,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(responseBody);
   } catch (error) {
+    if (error instanceof SyntaxError || (error instanceof Error && error.message === "INVALID_BODY")) return buildError("Некорректная заявка.");
     if (error instanceof Error) {
       const knownMessages = new Set([
         "Укажите имя.",

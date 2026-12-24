@@ -198,6 +198,8 @@ export async function sendBitrixLead(payload: RequestPayload) {
   }
 
   const response = await fetch(config.leadAddUrl, {
+    signal: AbortSignal.timeout(15000),
+    cache: "no-store",
     method: "POST",
     headers: {
       "Content-Type": "application/json",
