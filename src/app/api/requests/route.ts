@@ -303,7 +303,8 @@ function parseRequestPayload(body: Record<string, unknown>): RequestPayload {
 export async function POST(request: Request) {
   try {
     const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin && origin !== process.env.NEXT_PUBLIC_SERVER_URL?.replace(/\/$/, "")) return buildError("Недопустимый источник запроса.", 403);
+    const allowedOrigins = new Set([new URL(request.url).origin, "https://dm-merch.ru", "https://www.dm-merch.ru", process.env.NEXT_PUBLIC_SERVER_URL?.replace(/\/$/, "")]);
+    if (origin && !allowedOrigins.has(origin)) return buildError("Недопустимый источник запроса.", 403);
     const body = await readLeadBody(request);
 
     if (isHoneypotFilled(body)) {
