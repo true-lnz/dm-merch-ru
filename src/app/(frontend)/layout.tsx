@@ -28,6 +28,7 @@ export const metadata: Metadata = {
     template: "%s — Держи Марку!",
   },
   verification: {
+    google: "HNcoSQE6lUmbCqB9ht1bqA1YyqiHjaBICZGMfw94Of8",
     yandex: "884bd85350dbdd33",
   },
   description:
